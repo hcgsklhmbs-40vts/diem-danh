@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Quản lý đợt kiểm tra</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1d2733;
+      background: linear-gradient(160deg, #dff7f3, #e6ecfd); background-attachment: fixed; min-height: 100vh; }
+    .wrap { max-width: 480px; margin: 0 auto; padding: 14px; }
+    .head { background: linear-gradient(135deg, #0ea5a4, #2563eb); color: #fff; border-radius: 20px; padding: 16px 18px;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, .12); }
+    .org { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; padding-bottom: 8px;
+      margin-bottom: 8px; border-bottom: 2px solid #a7f3d0; display: inline-block; }
+    .head h1 { font-size: 21px; margin: 0; }
+    .hi { font-size: 14px; opacity: .92; margin-top: 6px; }
+    .card { background: rgba(255, 255, 255, .92); border-radius: 20px; padding: 16px 18px; margin-top: 12px;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, .10); }
+    h2 { font-size: 17px; margin: 0 0 10px; }
+    label { display: block; font-size: 14px; color: #5b6675; margin: 10px 0 4px; }
+    input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #c9d3df; border-radius: 14px; background: #fff; }
+    input:focus { outline: 2px solid #0f766e; border-color: transparent; }
+    button { width: 100%; padding: 13px; font-size: 16px; font-weight: 600; border: 0; border-radius: 16px;
+      background: #0f766e; color: #fff; margin-top: 10px; cursor: pointer; }
+    button.sec { background: #e0f2f1; color: #0f766e; }
+    button.red { background: #fee2e2; color: #b42318; }
+    button:disabled { opacity: .45; }
+    .row { display: flex; gap: 8px; } .row button { flex: 1; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .chips span { padding: 6px 12px; border-radius: 999px; background: #e0f2f1; color: #0f766e; font-size: 14px; cursor: pointer; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .on { background: #dcfce7; color: #166534; } .off { background: #f1f5f9; color: #475569; }
+    .muted { color: #5b6675; font-size: 14px; } .err { color: #b42318; } .good { color: #1a7f37; }
+    #qr { display: flex; justify-content: center; margin: 12px 0 4px; } #qr img, #qr canvas { max-width: 100%; }
+    .link { word-break: break-all; font-size: 13px; color: #2563eb; text-align: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    td { padding: 7px 4px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    td.k { color: #166534; font-size: 13px; } td.x { color: #b42318; font-weight: 700; font-size: 13px; }
+    .hidden { display: none; }
+    .foot { text-align: center; font-size: 12px; color: #5b6675; margin: 14px 0 4px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="org">Phòng Giám sát Khu liên hợp</div>
+    <h1>Quản lý đợt kiểm tra</h1>
+    <div class="hi" id="hi"></div>
+  </div>
+
+  <!-- Đăng nhập -->
+  <div class="card" id="loginBox">
+    <h2>🔐 Nhập mã PIN quản lý</h2>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="Mã PIN">
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px">
+      <input type="checkbox" id="nho" style="width:auto" checked> Ghi nhớ trên điện thoại này
+    </label>
+    <button onclick="dangNhap()">Vào</button>
+    <div class="muted" id="loginMsg"></div>
+  </div>
+
+  <div id="main" class="hidden">
+    <!-- Đợt hiện tại -->
+    <div class="card">
+      <h2>📋 Đợt hiện tại <span class="badge" id="trangThai"></span></h2>
+      <div id="dotInfo" class="muted"></div>
+      <div id="qrBox" class="hidden">
+        <div id="qr"></div>
+        <div class="link" id="linkTxt"></div>
+        <div class="row">
+          <button class="sec" onclick="chiaSe()">📤 Gửi link</button>
+          <button class="sec" onclick="taiQR()">⬇️ Tải QR</button>
+        </div>
+        <button class="red" id="btnDong" onclick="dongDot()">⛔ Đóng đợt ngay</button>
+      </div>
+      <div class="muted" id="mainMsg"></div>
+    </div>
+
+    <!-- Tạo đợt mới -->
+    <div class="card">
+      <h2>➕ Tạo đợt mới</h2>
+      <label>Tên đợt</label>
+      <input type="text" id="tenDot" placeholder="Ví dụ: Kiểm tra sáng 10/12">
+      <label>Mở trong bao nhiêu phút?</label>
+      <input type="number" id="phut" inputmode="numeric" value="30" min="1" max="1440">
+      <div class="chips">
+        <span onclick="chonPhut(15)">15 phút</span><span onclick="chonPhut(30)">30 phút</span>
+        <span onclick="chonPhut(60)">1 giờ</span><span onclick="chonPhut(120)">2 giờ</span>
+      </div>
+      <button id="btnTao" onclick="taoDot()">Tạo đợt và lấy mã QR</button>
+      <div class="muted" id="taoMsg">Tạo đợt mới thì link/QR của đợt cũ sẽ hết hiệu lực.</div>
+    </div>
+
+    <!-- Danh sách -->
+    <div class="card">
+      <h2>👥 Đã điểm danh: <span id="soNguoi">0</span></h2>
+      <table id="ds"></table>
+      <button class="sec" onclick="taiLai()">🔄 Cập nhật danh sách</button>
+    </div>
+
+    <button class="sec" onclick="dangXuat()" style="margin-top:14px">Đăng xuất</button>
+  </div>
+  <div class="foot">Phòng Giám sát Khu liên hợp · Hệ thống kiểm tra công vụ</div>
+</div>
+
+<script>
+  var API = 'https://script.google.com/macros/s/AKfycbys_T8-FVN7IRGLeW96ENbmJCAl-dABtHGl2kAltwsWYE14BCaVND7ooe1qC7L71gLh/exec';
+  var PIN = '', INFO = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function goi(op, extra, cb) {
+    var body = { action: 'admin', op: op, pin: PIN };
+    for (var k in (extra || {})) body[k] = extra[k];
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(cb)
+      .catch(function () { cb({ ok: false, msg: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' }); });
+  }
+
+  function dangNhap() {
+    PIN = $('pin').value.trim();
+    if (!PIN) return;
+    $('loginMsg').textContent = 'Đang kiểm tra...';
+    goi('info', {}, function (r) {
+      if (!r.ok) { $('loginMsg').innerHTML = '<span class="err">' + esc(r.msg) + '</span>'; try { localStorage.removeItem('ktcv_pin'); } catch (e) {} return; }
+      try { if ($('nho').checked) localStorage.setItem('ktcv_pin', PIN); else localStorage.removeItem('ktcv_pin'); } catch (e) {}
+      $('loginBox').classList.add('hidden'); $('main').classList.remove('hidden');
+      hienThi(r);
+    });
+  }
+
+  function dangXuat() {
+    try { localStorage.removeItem('ktcv_pin'); } catch (e) {}
+    location.reload();
+  }
+
+  function hienThi(r) {
+    INFO = r;
+    $('hi').textContent = 'Xin chào, ' + r.ten;
+    $('trangThai').className = 'badge ' + (r.dangMo ? 'on' : 'off');
+    $('trangThai').textContent = r.dangMo ? 'Đang mở' : 'Đã đóng';
+    $('dotInfo').innerHTML = r.maDot
+      ? '<b>' + esc(r.tenDot) + '</b><br>Mở từ ' + esc(r.batDau) + ' đến ' + esc(r.ketThuc) + (r.nguoiTao ? '<br>Người tạo: ' + esc(r.nguoiTao) : '')
+      : 'Chưa có đợt nào.';
+    if (r.dangMo && r.link) {
+      $('qrBox').classList.remove('hidden');
+      $('qr').innerHTML = '';
+      new QRCode($('qr'), { text: r.link, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
+      $('linkTxt').textContent = r.link;
+    } else {
+      $('qrBox').classList.add('hidden');
+    }
+    $('soNguoi').textContent = r.ds.length;
+    $('ds').innerHTML = r.ds.map(function (x, i) {
+      var ngoai = /NGOÀI/.test(x.khu);
+      return '<tr><td>' + (i + 1) + '. ' + esc(x.ten) + '<br><span class="muted">' + esc(x.gio) + '</span></td>' +
+        '<td class="' + (ngoai ? 'x' : 'k') + '">' + esc(x.khu) + '</td></tr>';
+    }).join('') || '<tr><td class="muted">Chưa có ai.</td></tr>';
+  }
+
+  function chonPhut(m) { $('phut').value = m; }
+
+  function taoDot() {
+    var ten = $('tenDot').value.trim(), phut = parseInt($('phut').value, 10);
+    if (ten.length < 2) { $('taoMsg').innerHTML = '<span class="err">Vui lòng nhập tên đợt.</span>'; return; }
+    if (!(phut > 0)) { $('taoMsg').innerHTML = '<span class="err">Số phút không hợp lệ.</span>'; return; }
+    if (INFO && INFO.dangMo && !confirmBox('Đợt "' + INFO.tenDot + '" đang mở. Tạo đợt mới thì link cũ sẽ hết hiệu lực. Tiếp tục?')) return;
+    $('btnTao').disabled = true; $('taoMsg').textContent = 'Đang tạo đợt...';
+    goi('create', { tenDot: ten, phut: phut }, function (r) {
+      $('btnTao').disabled = false;
+      if (!r.ok) { $('taoMsg').innerHTML = '<span class="err">' + esc(r.msg) + '</span>'; return; }
+      $('taoMsg').innerHTML = '<span class="good">Đã tạo đợt mới. Mã QR ở phía trên.</span>';
+      $('tenDot').value = '';
+      hienThi(r);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  function dongDot() {
+    if (!confirmBox('Đóng đợt "' + (INFO && INFO.tenDot) + '" ngay bây giờ?')) return;
+    $('btnDong').disabled = true;
+    goi('close', {}, function (r) {
+      $('btnDong').disabled = false;
+      if (!r.ok) { $('mainMsg').innerHTML = '<span class="err">' + esc(r.msg) + '</span>'; return; }
+      $('mainMsg').innerHTML = '<span class="good">Đã đóng đợt.</span>';
+      hienThi(r);
+    });
+  }
+
+  function taiLai() {
+    goi('info', {}, function (r) { if (r.ok) hienThi(r); else $('mainMsg').innerHTML = '<span class="err">' + esc(r.msg) + '</span>'; });
+  }
+
+  function confirmBox(msg) { return window.confirm(msg); }
+
+  function chiaSe() {
+    if (!INFO || !INFO.link) return;
+    var text = INFO.tenDot + ' - mở đến ' + INFO.ketThuc;
+    if (navigator.share) { navigator.share({ title: INFO.tenDot, text: text, url: INFO.link }).catch(function () {}); return; }
+    try { navigator.clipboard.writeText(INFO.link); $('mainMsg').innerHTML = '<span class="good">Đã sao chép link.</span>'; } catch (e) {}
+  }
+
+  function taiQR() {
+    var c = document.querySelector('#qr canvas'); if (!c) return;
+    var a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'QR_' + (INFO ? INFO.maDot : 'dot') + '.png'; a.click();
+  }
+
+  $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') dangNhap(); });
+  try { var saved = localStorage.getItem('ktcv_pin'); if (saved) { $('pin').value = saved; dangNhap(); } } catch (e) {}
+</script>
+</body>
+</html>
