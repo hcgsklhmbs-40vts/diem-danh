@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm tra công vụ</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { --bg:#eef2f7; --card:#fff; --text:#1d2733; --muted:#5b6675; --primary:#0b2e59; --ptext:#fff;
+      --head:linear-gradient(135deg,#0b2e59,#1f4e79); --htext:#fff; --accent:#d4a017; --soft:#e7edf5; --stext:#0b2e59;
+      --border:#c9d3df; --radius:14px; --shadow:0 4px 14px rgba(11,46,89,.08); --good:#1a7f37; --err:#b42318;
+      font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    /* Mẫu 2: Hiện đại (xanh ngọc) */
+    body.t2 { --bg:linear-gradient(160deg,#dff7f3,#e6ecfd); --primary:#0f766e; --head:linear-gradient(135deg,#0ea5a4,#2563eb);
+      --accent:#a7f3d0; --soft:#e0f2f1; --stext:#0f766e; --radius:20px; --shadow:0 8px 24px rgba(37,99,235,.12); --card:rgba(255,255,255,.9); }
+    /* Mẫu 3: Tối giản (trắng đen) */
+    body.t3 { --bg:#f6f6f4; --primary:#111; --head:#fff; --htext:#111; --accent:#16a34a; --soft:#f0f0ee; --stext:#111;
+      --border:#d6d6d2; --radius:8px; --shadow:0 1px 0 rgba(0,0,0,.06); }
+    body.t3 .head { border: 1px solid var(--border); border-left: 6px solid var(--accent); }
+    /* Mẫu 4: Đỏ vàng trang trọng */
+    body.t4 { --bg:#fbf5ec; --primary:#a51d1d; --head:linear-gradient(135deg,#b91c1c,#7f1d1d); --accent:#facc15;
+      --soft:#fdeceb; --stext:#a51d1d; --border:#e8cfc9; --shadow:0 4px 14px rgba(127,29,29,.10); }
+    body.t2 { background-attachment: fixed; }
+    .wrap { max-width: 480px; margin: 0 auto; padding: 14px; }
+    .head { background: var(--head); color: var(--htext); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
+    .org { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; opacity: .95;
+      padding-bottom: 8px; margin-bottom: 8px; border-bottom: 2px solid var(--accent); display: inline-block; }
+    .head h1 { font-size: 21px; margin: 0 0 6px; }
+    .timer { font-size: 14px; opacity: .92; }
+    .card { background: var(--card); border-radius: var(--radius); padding: 16px 18px; margin-top: 12px; box-shadow: var(--shadow); }
+    .step { font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+    .num { width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: var(--ptext);
+      display: inline-flex; align-items: center; justify-content: center; font-size: 14px; flex: none; }
+    .step .ok { color: var(--good); margin-left: auto; }
+    input[type=text] { width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--border); border-radius: calc(var(--radius) - 6px); background: #fff; }
+    input[type=text]:focus { outline: 2px solid var(--primary); border-color: transparent; }
+    button { width: 100%; padding: 13px; font-size: 16px; font-weight: 600; border: 0; border-radius: calc(var(--radius) - 4px);
+      background: var(--primary); color: var(--ptext); margin-top: 8px; cursor: pointer; }
+    button.sec { background: var(--soft); color: var(--stext); }
+    button:disabled { opacity: .45; }
+    video, canvas, img.preview { width: 100%; border-radius: calc(var(--radius) - 4px); background: #000; display: none; margin-top: 8px; }
+    .msg { font-size: 14px; margin-top: 8px; color: var(--muted); }
+    .err { color: var(--err); } .good { color: var(--good); }
+    .big { text-align: center; font-size: 17px; padding: 26px 10px; }
+    .hidden { display: none; }
+    .foot { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="org">Phòng Giám sát Khu liên hợp</div>
+    <h1 id="title">Kiểm tra công vụ</h1>
+    <div class="timer" id="timer"></div>
+  </div>
+
+  <div class="card big hidden" id="stopBox"></div>
+
+  <div id="form" class="hidden">
+    <div class="card">
+      <div class="step"><span class="num">1</span>Họ và tên <span class="ok" id="ok1"></span></div>
+      <input type="text" id="hoTen" autocomplete="name" placeholder="Nhập đầy đủ họ và tên">
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">2</span>Vị trí hiện tại <span class="ok" id="ok2"></span></div>
+      <button class="sec" id="btnGps" onclick="layViTri()">📍 Chia sẻ vị trí hiện tại</button>
+      <div class="msg" id="gpsMsg">Khi điện thoại hỏi, hãy bấm <b>Cho phép</b>.</div>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">3</span>Chụp ảnh gương mặt <span class="ok" id="ok3"></span></div>
+      <button class="sec" id="btnCam" onclick="moCamera()">📷 Mở camera trước</button>
+      <button class="hidden" id="btnFile" onclick="document.getElementById('fileCap').click()">📷 Bấm vào đây để chụp ảnh</button>
+      <video id="video" autoplay playsinline muted></video>
+      <button id="btnShot" class="hidden" onclick="chupAnh()">⚪ Chụp</button>
+      <input type="file" id="fileCap" accept="image/*" capture="user" class="hidden" onchange="nhanFile(this)">
+      <canvas id="canvas"></canvas>
+      <div class="msg" id="camMsg">Nhìn thẳng vào camera, đủ ánh sáng, không đeo khẩu trang.</div>
+    </div>
+
+    <div class="card">
+      <button id="btnSend" onclick="gui()" disabled>✅ Gửi kết quả</button>
+      <div class="msg" id="sendMsg"></div>
+    </div>
+  </div>
+  <div class="foot">Phòng Giám sát Khu liên hợp · Hệ thống kiểm tra công vụ</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1/dist/face-api.js"></script>
+<script>
+  var API = 'https://script.google.com/macros/s/AKfycbys_T8-FVN7IRGLeW96ENbmJCAl-dABtHGl2kAltwsWYE14BCaVND7ooe1qC7L71gLh/exec';
+  var BOOT = {};
+  // Kết nối tới Google Apps Script (thay cho google.script.run khi trang chạy ngoài Google)
+  function callApi(opts, ok, fail) {
+    var req = opts.post
+      ? fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(opts.post) })
+      : fetch(API + '?' + new URLSearchParams(opts.get).toString());
+    req.then(function (r) { return r.json(); }).then(ok).catch(function () { fail({ message: 'không kết nối được máy chủ' }); });
+  }
+  var google = { script: { run: (function () {
+    function mk() {
+      var h = { s: function () {}, f: function () {} };
+      return {
+        withSuccessHandler: function (fn) { h.s = fn; return this; },
+        withFailureHandler: function (fn) { h.f = fn; return this; },
+        kiemTraTruoc: function (d, ip, dev) { callApi({ get: { action: 'check', d: d, ip: ip, dev: dev } }, h.s, h.f); },
+        guiKetQua: function (p) { callApi({ post: p }, h.s, h.f); }
+      };
+    }
+    return { withSuccessHandler: function (fn) { return mk().withSuccessHandler(fn); } };
+  })() } };
+  function start() {
+    var code = new URLSearchParams(location.search).get('d') || '';
+    callApi({ get: { action: 'boot', d: code } }, function (b) { BOOT = b; init(); },
+      function () { BOOT = {}; $('stopBox').classList.remove('hidden'); $('stopBox').textContent = 'Không kết nối được máy chủ. Vui lòng tải lại trang.'; });
+  }
+  var S = { ip: '', lat: null, lng: null, acc: null, photo: '', face: '', deviceId: '', start: Date.now(), stream: null };
+  var MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1/model/';
+  var faceReady = null;
+
+  function $(id) { return document.getElementById(id); }
+  function stop(msg) {
+    $('form').classList.add('hidden');
+    $('stopBox').classList.remove('hidden');
+    $('stopBox').innerHTML = msg;
+    $('timer').textContent = '';
+    if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); });
+    clearInterval(window._tick);
+  }
+
+  function init() {
+    $('title').textContent = BOOT.tenDot || 'Kiểm tra công vụ';
+    if (BOOT.giaoDien > 1) document.body.className = 't' + BOOT.giaoDien;
+    if (!BOOT.ok) return stop('⛔ ' + BOOT.msg);
+    var doneKey = 'ktcv_done_' + BOOT.code;
+    try {
+      S.deviceId = localStorage.getItem('ktcv_dev');
+      if (!S.deviceId) { S.deviceId = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('ktcv_dev', S.deviceId); }
+      if (BOOT.chanThietBi && localStorage.getItem(doneKey)) return stop('✅ Thiết bị này đã gửi kết quả trong đợt kiểm tra.');
+    } catch (e) {}
+    $('stopBox').classList.remove('hidden');
+    $('stopBox').textContent = 'Đang kiểm tra kết nối...';
+    layIP(function () {
+      google.script.run.withSuccessHandler(function (r) {
+        if (!r.ok) return stop('⛔ ' + r.msg);
+        $('stopBox').classList.add('hidden');
+        $('form').classList.remove('hidden');
+        demNguoc();
+      }).withFailureHandler(function (e) { stop('Lỗi kết nối: ' + e.message); })
+        .kiemTraTruoc(BOOT.code, S.ip, S.deviceId);
+    });
+    if (window.faceapi) {
+      faceReady = faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL).then(function () { return true; })
+        .catch(function () { return false; });
+    }
+    ['hoTen'].forEach(function (id) { $(id).addEventListener('input', capNhat); });
+  }
+
+  function layIP(cb) {
+    var urls = ['https://api.ipify.org?format=json', 'https://api64.ipify.org?format=json'];
+    (function next(i) {
+      if (i >= urls.length) { S.ip = 'khong-xac-dinh'; return cb(); }
+      fetch(urls[i]).then(function (r) { return r.json(); })
+        .then(function (j) { S.ip = j.ip; cb(); })
+        .catch(function () { next(i + 1); });
+    })(0);
+  }
+
+  function demNguoc() {
+    var end = S.start + BOOT.phut * 60000;
+    function tick() {
+      var left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      $('timer').textContent = '⏱ Còn ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + ' để hoàn thành';
+      if (left <= 0) stop('⏰ Đã hết thời gian ' + BOOT.phut + ' phút. Vui lòng liên hệ người kiểm tra.');
+    }
+    tick(); window._tick = setInterval(tick, 1000);
+  }
+
+  function layViTri() {
+    if (!navigator.geolocation) { $('gpsMsg').innerHTML = '<span class="err">Thiết bị không hỗ trợ GPS.</span>'; return; }
+    $('gpsMsg').textContent = 'Đang lấy vị trí...';
+    $('btnGps').disabled = true;
+    navigator.geolocation.getCurrentPosition(function (p) {
+      S.lat = p.coords.latitude; S.lng = p.coords.longitude; S.acc = p.coords.accuracy;
+      var warn = BOOT.saiSoToiDa && S.acc > BOOT.saiSoToiDa;
+      $('gpsMsg').innerHTML = (warn ? '<span class="err">Sai số ' + Math.round(S.acc) + ' m, quá lớn. Hãy ra chỗ thoáng, bật GPS chính xác cao và lấy lại.</span>'
+        : '<span class="good">Đã lấy vị trí (sai số ~' + Math.round(S.acc) + ' m).</span>');
+      $('ok2').textContent = warn ? '' : '✔';
+      $('btnGps').disabled = false; $('btnGps').textContent = '🔄 Lấy lại vị trí';
+      if (warn) S.lat = S.lng = null;
+      capNhat();
+    }, function (e) {
+      $('btnGps').disabled = false;
+      $('gpsMsg').innerHTML = '<span class="err">Không lấy được vị trí: ' + (e.code === 1 ? 'bạn đã từ chối quyền vị trí. Vào cài đặt trình duyệt, cho phép Vị trí rồi tải lại trang.' : e.message) + '</span>';
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
+
+  function moCamera() {
+    // Điện thoại: mở thẳng máy ảnh của máy (ổn định hơn, kể cả khi mở trong Zalo)
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('fileCap').click();
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 } }, audio: false })
+      .then(function (st) {
+        S.stream = st; var v = $('video'); v.srcObject = st; v.style.display = 'block';
+        $('canvas').style.display = 'none';
+        $('btnShot').classList.remove('hidden'); $('btnCam').classList.add('hidden');
+      })
+      .catch(function () { $('camMsg').textContent = 'Không mở được camera trực tiếp. Bấm nút bên trên để chụp bằng máy ảnh.'; $('btnCam').classList.add('hidden'); $('btnFile').classList.remove('hidden'); });
+  }
+
+  function chupAnh() {
+    var v = $('video');
+    xuLyAnh(v, v.videoWidth, v.videoHeight);
+    S.stream.getTracks().forEach(function (t) { t.stop(); });
+    v.style.display = 'none';
+    $('btnShot').classList.add('hidden');
+    $('btnCam').classList.remove('hidden'); $('btnCam').textContent = '🔄 Chụp lại';
+  }
+
+  function nhanFile(inp) {
+    var f = inp.files && inp.files[0]; if (!f) return;
+    // Chỉ nhận ảnh vừa chụp (trong 2 phút), không nhận ảnh cũ trong thư viện
+    if (f.lastModified && Date.now() - f.lastModified > 120000) {
+      $('camMsg').innerHTML = '<span class="err">Vui lòng chụp ảnh mới, không chọn ảnh có sẵn.</span>'; inp.value = ''; return;
+    }
+    var img = new Image();
+    img.onload = function () { xuLyAnh(img, img.naturalWidth, img.naturalHeight); $('btnCam').textContent = '🔄 Chụp lại'; };
+    img.src = URL.createObjectURL(f);
+    inp.value = '';
+  }
+
+  function xuLyAnh(src, w, h) {
+    var scale = Math.min(1, 720 / Math.max(w, h));
+    var c = $('canvas'), ctx = c.getContext('2d');
+    c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    ctx.drawImage(src, 0, 0, c.width, c.height);
+    c.style.display = 'block';
+    S.photo = ''; S.face = ''; $('ok3').textContent = ''; capNhat();
+    $('camMsg').textContent = 'Đang nhận diện gương mặt...';
+
+    var finish = function (face) {
+      S.face = face;
+      // Đóng dấu thời gian + vị trí lên ảnh
+      var now = new Date();
+      var txt = now.toLocaleString('vi-VN') + (S.lat != null ? '  |  ' + S.lat.toFixed(6) + ', ' + S.lng.toFixed(6) : '');
+      var fs = Math.max(14, Math.round(c.width / 30));
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, c.height - fs * 1.8, c.width, fs * 1.8);
+      ctx.fillStyle = '#fff'; ctx.font = fs + 'px Arial'; ctx.fillText(txt, 8, c.height - fs * 0.6);
+      S.photo = c.toDataURL('image/jpeg', 0.8);
+      if (face === 'OK') { $('camMsg').innerHTML = '<span class="good">Đã nhận diện được gương mặt.</span>'; $('ok3').textContent = '✔'; }
+      else if (face === 'SKIP') { $('camMsg').innerHTML = 'Đã chụp ảnh (không tải được bộ nhận diện, ảnh vẫn được gửi để đối chiếu).'; $('ok3').textContent = '✔'; }
+      else { $('camMsg').innerHTML = '<span class="err">Không thấy gương mặt rõ ràng. Hãy chụp lại, nhìn thẳng, đủ sáng.</span>'; }
+      if (face === 'NO' && BOOT.batBuocMat) S.photo = '';
+      capNhat();
+    };
+    if (!faceReady) return finish('SKIP');
+    faceReady.then(function (ok) {
+      if (!ok) return finish('SKIP');
+      faceapi.detectSingleFace(c, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))
+        .then(function (d) { finish(d ? 'OK' : 'NO'); })
+        .catch(function () { finish('SKIP'); });
+    });
+  }
+
+  function capNhat() {
+    var nameOk = $('hoTen').value.trim().length >= 3;
+    $('ok1').textContent = nameOk ? '✔' : '';
+    $('btnSend').disabled = !(nameOk && S.lat != null && S.photo);
+  }
+
+  function gui() {
+    $('btnSend').disabled = true;
+    $('sendMsg').textContent = 'Đang gửi, vui lòng đợi...';
+    google.script.run.withSuccessHandler(function (r) {
+      if (r.ok) {
+        try { localStorage.setItem('ktcv_done_' + BOOT.code, '1'); } catch (e) {}
+        stop('✅ ' + r.msg);
+      } else { $('sendMsg').innerHTML = '<span class="err">' + r.msg + '</span>'; capNhat(); }
+    }).withFailureHandler(function (e) {
+      $('sendMsg').innerHTML = '<span class="err">Lỗi gửi: ' + e.message + '. Vui lòng thử lại.</span>'; capNhat();
+    }).guiKetQua({
+      code: BOOT.code, ticket: BOOT.ticket, hoTen: $('hoTen').value, chucVu: '',
+      lat: S.lat, lng: S.lng, acc: S.acc, photo: S.photo, face: S.face,
+      ip: S.ip, deviceId: S.deviceId, ua: navigator.userAgent
+    });
+  }
+
+  start();
+</script>
+</body>
+</html>
