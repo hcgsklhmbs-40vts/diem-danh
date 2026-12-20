@@ -133,6 +133,7 @@
     $('title').textContent = BOOT.tenDot || 'Kiểm tra công vụ';
     if (BOOT.giaoDien > 1) document.body.className = 't' + BOOT.giaoDien;
     if (!BOOT.ok) return stop('⛔ ' + BOOT.msg);
+    if (trongApp()) $('gpsMsg').innerHTML = '⚠️ Bạn đang mở trong ứng dụng nhắn tin, có thể không lấy được vị trí.' + goiYMoTrinhDuyet();
     var doneKey = 'ktcv_done_' + BOOT.code;
     try {
       S.deviceId = localStorage.getItem('ktcv_dev');
@@ -177,23 +178,57 @@
     tick(); window._tick = setInterval(tick, 1000);
   }
 
+  // Trình duyệt bên trong Zalo/Facebook... thường chặn vị trí
+  function trongApp() { return /Zalo|WhatsApp|FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\//i.test(navigator.userAgent); }
+  function goiYMoTrinhDuyet() {
+    var android = /Android/i.test(navigator.userAgent);
+    var h = '<div style="margin-top:6px">👉 Hãy mở link bằng <b>' + (android ? 'Chrome' : 'Safari') + '</b>: bấm nút <b>•••</b> ở góc trên, chọn <b>Mở bằng trình duyệt</b>.';
+    if (android) {
+      var it = 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;end';
+      h += '<br><a href="' + it + '" style="display:inline-block;margin-top:6px;font-weight:700">🌐 Mở bằng Chrome</a>';
+    }
+    return h + '</div>';
+  }
+
   function layViTri() {
     if (!navigator.geolocation) { $('gpsMsg').innerHTML = '<span class="err">Thiết bị không hỗ trợ GPS.</span>'; return; }
-    $('gpsMsg').textContent = 'Đang lấy vị trí...';
+    var max = BOOT.saiSoToiDa || 0, best = null, done = false, wid = null, t0 = Date.now();
+    $('gpsMsg').textContent = 'Đang lấy vị trí... (đứng yên vài giây, máy sẽ tự lấy vị trí chính xác nhất)';
     $('btnGps').disabled = true;
-    navigator.geolocation.getCurrentPosition(function (p) {
-      S.lat = p.coords.latitude; S.lng = p.coords.longitude; S.acc = p.coords.accuracy;
-      var warn = BOOT.saiSoToiDa && S.acc > BOOT.saiSoToiDa;
-      $('gpsMsg').innerHTML = (warn ? '<span class="err">Sai số ' + Math.round(S.acc) + ' m, quá lớn. Hãy ra chỗ thoáng, bật GPS chính xác cao và lấy lại.</span>'
-        : '<span class="good">Đã lấy vị trí (sai số ~' + Math.round(S.acc) + ' m).</span>');
-      $('ok2').textContent = warn ? '' : '✔';
+    function ketThuc() {
+      if (done) return; done = true;
+      if (wid !== null) navigator.geolocation.clearWatch(wid);
+      clearTimeout(window._gpsT);
       $('btnGps').disabled = false; $('btnGps').textContent = '🔄 Lấy lại vị trí';
+      if (!best) return;
+      S.lat = best.latitude; S.lng = best.longitude; S.acc = best.accuracy;
+      var warn = max && S.acc > max;
+      $('gpsMsg').innerHTML = warn
+        ? '<span class="err">Sai số ' + Math.round(S.acc) + ' m, quá lớn (cho phép ' + max + ' m). Hãy bật <b>Vị trí chính xác</b> trong cài đặt điện thoại, tắt Wi-Fi nếu sóng yếu, ra chỗ thoáng rồi bấm Lấy lại vị trí.</span>'
+        : '<span class="good">Đã lấy vị trí (sai số ~' + Math.round(S.acc) + ' m).</span>';
+      $('ok2').textContent = warn ? '' : '✔';
       if (warn) S.lat = S.lng = null;
       capNhat();
-    }, function (e) {
+    }
+    function loi(e) {
+      if (best) return ketThuc();
+      done = true; if (wid !== null) navigator.geolocation.clearWatch(wid); clearTimeout(window._gpsT);
       $('btnGps').disabled = false;
-      $('gpsMsg').innerHTML = '<span class="err">Không lấy được vị trí: ' + (e.code === 1 ? 'bạn đã từ chối quyền vị trí. Vào cài đặt trình duyệt, cho phép Vị trí rồi tải lại trang.' : e.message) + '</span>';
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      var msg = e.code === 1
+        ? (trongApp() ? 'trang đang mở trong ứng dụng nhắn tin nên bị chặn quyền vị trí.' + goiYMoTrinhDuyet()
+           : (/Android/i.test(navigator.userAgent)
+             ? 'chưa cho phép quyền Vị trí.<br>1) Kéo thanh thông báo, bật <b>Vị trí</b>.<br>2) Bấm biểu tượng bên trái địa chỉ trang → <b>Quyền</b> → <b>Vị trí</b> → Cho phép.<br>3) Tải lại trang.' + goiYMoTrinhDuyet()
+             : 'chưa cho phép quyền Vị trí.<br>1) Cài đặt → Quyền riêng tư → <b>Dịch vụ định vị</b>: bật, và cho <b>Safari</b> dùng vị trí "Khi dùng ứng dụng".<br>2) Bấm <b>aA</b> trên thanh địa chỉ → Cài đặt trang web → Vị trí → Cho phép.<br>3) Tải lại trang.'))
+        : e.code === 3 ? 'hết thời gian chờ GPS. Hãy ra chỗ thoáng và bấm lại.' : e.message;
+      $('gpsMsg').innerHTML = '<span class="err">Không lấy được vị trí: ' + msg + '</span>';
+    }
+    wid = navigator.geolocation.watchPosition(function (p) {
+      if (done) return;
+      if (!best || p.coords.accuracy < best.accuracy) best = { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy };
+      $('gpsMsg').textContent = 'Đang lấy vị trí... sai số hiện tại ~' + Math.round(best.accuracy) + ' m';
+      if (best.accuracy <= Math.min(max || 50, 50) || (max && best.accuracy <= max && Date.now() - t0 > 8000)) ketThuc();
+    }, loi, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+    window._gpsT = setTimeout(function () { if (best) ketThuc(); else loi({ code: 3 }); }, 25000);
   }
 
   function moCamera() {
