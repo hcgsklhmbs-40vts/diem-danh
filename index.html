@@ -208,6 +208,7 @@
         : '<span class="good">Đã lấy vị trí (sai số ~' + Math.round(S.acc) + ' m).</span>';
       $('ok2').textContent = warn ? '' : '✔';
       if (warn) S.lat = S.lng = null;
+      if (S.photo) dongDau();
       capNhat();
     }
     function loi(e) {
@@ -269,19 +270,17 @@
     var c = $('canvas'), ctx = c.getContext('2d');
     c.width = Math.round(w * scale); c.height = Math.round(h * scale);
     ctx.drawImage(src, 0, 0, c.width, c.height);
+    // Giữ bản gốc (chưa đóng dấu) để đóng dấu lại khi có vị trí
+    S.raw = document.createElement('canvas'); S.raw.width = c.width; S.raw.height = c.height;
+    S.raw.getContext('2d').drawImage(c, 0, 0);
     c.style.display = 'block';
     S.photo = ''; S.face = ''; $('ok3').textContent = ''; capNhat();
     $('camMsg').textContent = 'Đang nhận diện gương mặt...';
 
     var finish = function (face) {
       S.face = face;
-      // Đóng dấu thời gian + vị trí lên ảnh
-      var now = new Date();
-      var txt = now.toLocaleString('vi-VN') + (S.lat != null ? '  |  ' + S.lat.toFixed(6) + ', ' + S.lng.toFixed(6) : '');
-      var fs = Math.max(14, Math.round(c.width / 30));
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, c.height - fs * 1.8, c.width, fs * 1.8);
-      ctx.fillStyle = '#fff'; ctx.font = fs + 'px Arial'; ctx.fillText(txt, 8, c.height - fs * 0.6);
-      S.photo = c.toDataURL('image/jpeg', 0.8);
+      S.shotAt = new Date();
+      dongDau();
       if (face === 'OK') { $('camMsg').innerHTML = '<span class="good">Đã nhận diện được gương mặt.</span>'; $('ok3').textContent = '✔'; }
       else if (face === 'SKIP') { $('camMsg').innerHTML = 'Đã chụp ảnh (không tải được bộ nhận diện, ảnh vẫn được gửi để đối chiếu).'; $('ok3').textContent = '✔'; }
       else { $('camMsg').innerHTML = '<span class="err">Không thấy gương mặt rõ ràng. Hãy chụp lại, nhìn thẳng, đủ sáng.</span>'; }
@@ -297,6 +296,18 @@
     });
   }
 
+  // Đóng dấu giờ chụp + tọa độ lên ảnh (gọi lại khi vừa có vị trí, kể cả khi chụp ảnh trước)
+  function dongDau() {
+    if (!S.raw) return;
+    var c = $('canvas'), ctx = c.getContext('2d');
+    ctx.drawImage(S.raw, 0, 0);
+    var txt = (S.shotAt || new Date()).toLocaleString('vi-VN') + (S.lat != null ? '  |  ' + S.lat.toFixed(6) + ', ' + S.lng.toFixed(6) : '');
+    var fs = Math.max(14, Math.round(c.width / 30));
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, c.height - fs * 1.8, c.width, fs * 1.8);
+    ctx.fillStyle = '#fff'; ctx.font = fs + 'px Arial'; ctx.fillText(txt, 8, c.height - fs * 0.6);
+    if (!(S.face === 'NO' && BOOT.batBuocMat)) S.photo = c.toDataURL('image/jpeg', 0.8);
+  }
+
   function capNhat() {
     var nameOk = $('hoTen').value.trim().length >= 3;
     $('ok1').textContent = nameOk ? '✔' : '';
@@ -305,6 +316,7 @@
 
   function gui() {
     $('btnSend').disabled = true;
+    if (S.photo) dongDau();
     $('sendMsg').textContent = 'Đang gửi, vui lòng đợi...';
     google.script.run.withSuccessHandler(function (r) {
       if (r.ok) {
